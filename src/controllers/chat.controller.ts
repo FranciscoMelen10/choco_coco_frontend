@@ -1,10 +1,10 @@
 /**
- * useChatController — Controlador MVC del chat.
+ * useChatController -- Controlador MVC del chat.
  *
  * Responsabilidades:
- *  - Estado de la conversación (messages, isLoading, hasStarted)
- *  - Comunicación con el sistema experto
- *  - Inyección del mensaje de saludo en el primer envío
+ *  - Estado de la conversacion (messages, isLoading, hasStarted)
+ *  - Comunicacion con el sistema experto
+ *  - Inyeccion del mensaje de saludo en el primer envio
  */
 
 import { useState, useCallback, useRef, useEffect } from 'react';
@@ -12,7 +12,7 @@ import type { RefObject } from 'react';
 import type { ChatMessage } from '../models/chat.model';
 import type { ExpertSystemRequest, ExpertSystemResponse } from '../models/expert-system.model';
 
-// ─── Configuración ────────────────────────────────────────────────────────────
+// --- Configuracion -------------------------------------------------------
 
 /**
  * TODO: Al conectar con el backend real, configurar proxy en vite.config.ts:
@@ -23,16 +23,64 @@ export const EXPERT_SYSTEM_API_URL = '/api/chat/message';
 
 const SIMULATION_DELAY_MS = 3000;
 
-// ─── Mock de imagen ───────────────────────────────────────────────────────────
+// --- Mock de ASCII -------------------------------------------------------
 /**
- * Activa/desactiva la imagen de ejemplo en la respuesta simulada.
- * Cambia a `false` para probar respuestas sin imagen.
+ * Activa/desactiva el ASCII art de ejemplo en la respuesta simulada.
+ * Cambia a `false` para probar respuestas sin ASCII.
  */
-const ENABLE_MOCK_IMAGE = true;
-const MOCK_IMAGE_URL =
-  'https://s.france24.com/media/display/451ed2b8-eed6-11ea-afdd-005056bf87d6/w:1280/p:16x9/messi-1805.jpg';
+const ENABLE_MOCK_ASCII = true;
+const MOCK_POKEMON_ASCII = `
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣴⡆⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣾⣿⣧⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣾⣿⣿⣿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⡾⠋⠉⠀⡇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⠀⣼⠃⠀⠀⠀⡇⠀⠀⠀⠀⠀⠀⣠⠖⠲⢤⡖⠒⣆⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠀⢀⡏⠀⠀⠀⠀⡇⠀⠀⠀⠀⠀⠀⡏⠀⠀⠀⠀⠀⢀⡇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⢀⣀⠀⠀⢸⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⠀⠀⠸⣄⠀⠁⣠⠞⠉⠀⠀⠀⠀⠀⠀⠀⠀⢀⣀⣀⣠⣤⣤⣤⣤⠀⠀
+⠀⡞⠉⠻⠁⢹⠀⠀⡏⠀⠀⠀⠀⢸⠃⠀⠀⠀⠀⠀⠀⠀⠀⠹⣶⠋⠀⠀⠀⠀⣀⡤⠴⠒⠊⠉⠉⠀⠀⣿⣿⣿⠿⠋⠀⠀
+⠀⠳⢤⡀⠀⡞⠁⠀⡇⠀⠀⢀⡠⠼⠴⠒⠒⠒⠒⠦⠤⠤⣄⣀⠀⢀⣠⠴⠚⠉⠀⠀⠀⠀⠀⠀⠀⠀⣼⠿⠋⠁⠀⠀⠀⠀
+⠀⠀⠀⠈⠷⡏⠀⠀⣇⠔⠂⠈⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢨⠿⠋⠀⠀⠀⠀⠀⠀⠀⠀⣀⡤⠖⠋⠁⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⢰⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣠⠤⠒⠋⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⢀⡟⠀⣠⣄⡀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠈⠉⢻⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣠⣤⣤⡤⠤⢴
+⠀⠀⠀⠀⠀⠀⣸⠁⣾⣿⣀⣽⡆⠀⠀⠀⠀⠀⠀⠀⢠⣾⠉⢿⣦⠀⠀⠀⢸⡀⠀⠀⢀⣠⠤⠔⠒⠋⠉⠉⠀⠀⠀⠀⢀⡞
+⠀⠀⠀⠀⠀⢀⡏⠀⠹⠿⠿⠟⠁⠀⠰⠦⠀⠀⠀⠀⠸⣿⣿⣿⡿⠀⠀⠀⢘⡧⠖⠋⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⡼⠀
+⠀⠀⠀⠀⠀⣼⠦⣄⠀⠀⢠⣀⣀⣴⠟⠶⣄⡀⠀⠀⡀⠀⠉⠁⠀⠀⠀⠀⢸⠇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣸⠁⠀
+⠀⠀⠀⠀⢰⡇⠀⠈⡇⠀⠀⠸⡾⠁⠀⠀⠀⠉⠉⡏⠀⠀⠀⣠⠖⠉⠓⢤⢸⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣰⠃⠀⠀
+⠀⠀⠀⠀⠀⢧⣀⡼⠃⠀⠀⠀⢧⠀⠀⠀⠀⠀⢸⠃⠀⠀⠀⣧⠀⠀⠀⣸⢹⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⡰⠃⠀⠀⠀
+⠀⠀⠀⠀⠀⠈⢧⡀⠀⠀⠀⠀⠘⣆⠀⠀⠀⢠⠏⠀⠀⠀⠀⠈⠳⠤⠖⠃⡟⠀⠀⠀⢾⠛⠛⠛⠛⠛⠛⠛⠛⠁⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⠙⣆⠀⠀⠀⠀⠈⠦⣀⡴⠋⠀⠀⠀⠀⠀⠀⠀⠀⢀⣼⠙⢦⠀⠀⠘⡇⠀⠀⠀⠀⠀⠀⢀⣀⠀⠀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⢠⡇⠙⠦⣄⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢀⣠⠴⠋⠸⡇⠈⢳⡀⠀⢹⡀⠀⠀⠀⢀⡞⠁⠉⣇⣀⠀⠀
+⠀⠀⠀⠀⠀⠀⠀⡼⣀⠀⠀⠈⠙⠂⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠀⠀⠀⠀⣷⠴⠚⠁⠀⣀⣷⠀⠀⠀⢠⠇⠀⠀⠀⠀⠀⣳
+⠀⠀⠀⠀⠀⠀⡴⠁⡏⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠘⣆⡴⠚⠉⠉⠀⠀⠀⠀⢸⠃⣀⣠⠤⠤⠖⠋
+⣼⢷⡆⠀⣠⡴⠧⣄⣇⠀⠀⠀⠀⡴⠚⠙⠲⠞⠛⠙⡆⠀⠀⠀⠀⠀⢀⡇⣠⣽⢦⣄⢀⣴⣶⠀⠋⠉⠀⠀⠀⠀⠀⠀⠀⠀
+⡿⣼⣽⡞⠁⠀⠀⠀⢹⡀⠀⠀⠀⢹⠀⠀⠀⠀⠀⠀⣸⠀⠀⠀⠀⠀⣼⠉⠁⠀⠀⢠⢟⣿⣿⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⣷⠉⠁⢳⠀⠀⠀⠀⠈⣧⠀⠀⠀⠀⠙⢦⠀⠀⠀⡠⠁⠀⠀⠀⠀⣰⠃⠀⠀⠀⠀⠏⠀⠀⡿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠹⡆⠀⠈⡇⠀⠀⠀⠀⠘⣆⠀⠀⠀⠀⠀⠹⣧⠞⠁⠀⠀⠀⠀⣰⠃⠀⠀⠀⠀⠀⠀⠀⣸⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⢳⡀⠀⠙⠀⠀⠀⠀⠀⠘⣆⠀⠀⠀⠀⠀⡇⠀⠀⠀⠀⠀⣰⠃⠀⠀⠀⠀⢀⡄⠀⢠⠇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⢳⡀⣰⣀⣀⣀⠀⠀⠀⠘⣦⣀⠀⠀⠀⡇⠀⠀⠀⢀⡴⠃⠀⠀⠀⠀⠀⢸⡇⢠⠏⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+⠀⠀⠀⠉⠉⠀⠀⠈⠉⠉⠉⠙⠻⠿⠾⠾⠻⠓⢦⠦⡶⡶⠿⠛⠛⠓⠒⠒⠚⠛⠛⠁⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀
+`;
+const MOCK_POKEMON_NAME = 'pikachu';
 
-// ─── Helpers internos ─────────────────────────────────────────────────────────
+// --- Mapeo de respuesta del backend --------------------------------------
+
+/**
+ * Normaliza la respuesta del backend a los campos que el frontend necesita.
+ *
+ * El ASCII art viene en `properties.ascii` (nombre actual del backend).
+ * Si en el futuro el backend cambia el nombre del campo, actualizar aqui.
+ */
+function mapExpertSystemResponse(response: ExpertSystemResponse): {
+  content: string;
+  ascii: string | undefined;
+} {
+  return {
+    content: response.content,
+    ascii: response.properties?.ascii ?? undefined,
+  };
+}
+
+// --- Helpers internos ----------------------------------------------------
 
 function generateId(): string {
   return `msg-${Date.now()}-${Math.random().toString(36).slice(2, 9)}`;
@@ -42,22 +90,22 @@ function buildGreetingMessage(): ChatMessage {
   return {
     id: 'greeting',
     role: 'assistant',
-    content: 'Bienvenido a Choco Coco. ¿Qué te gustaría saber de Pokémon?',
+    content: 'Bienvenido a Choco Coco. Que te gustaria saber de Pokemon?',
     createdAt: new Date(),
-    skipAnimation: true, // el saludo aparece completo, sin typewriter
+    skipAnimation: true,
   };
 }
 
-// ─── Servicio de comunicación con la API ──────────────────────────────────────
+// --- Servicio de comunicacion con la API ---------------------------------
 
 /**
- * Envía una consulta al sistema experto.
+ * Envia una consulta al sistema experto.
  *
- * ─── ACTUAL: SIMULADO ──────────────────────────────────────────────────────
+ * --- ACTUAL: SIMULADO ---------------------------------------------------
  * Devuelve una respuesta fija tras 3 segundos de espera.
  *
- * ─── TODO: Conectar con la API real ────────────────────────────────────────
- * 1. Eliminar el bloque de simulación.
+ * --- TODO: Conectar con la API real ------------------------------------
+ * 1. Eliminar el bloque de simulacion.
  * 2. Descomentar el bloque de fetch.
  * 3. Configurar proxy en vite.config.ts.
  *
@@ -68,15 +116,16 @@ function buildGreetingMessage(): ChatMessage {
 async function sendMessageToExpertSystem(
   _request: ExpertSystemRequest
 ): Promise<ExpertSystemResponse> {
-  // ─── RESPUESTA SIMULADA ────────────────────────────────────────────────────
+  // --- RESPUESTA SIMULADA -----------------------------------------------
   await new Promise<void>((resolve) => setTimeout(resolve, SIMULATION_DELAY_MS));
   return {
-    content: 'Estoy analizando tu consulta con el sistema experto. Más adelante esta respuesta vendrá desde la API real.',
-    properties: null,
-    imageUrl: ENABLE_MOCK_IMAGE ? MOCK_IMAGE_URL : undefined,
+    content: 'Estoy analizando tu consulta con el sistema experto. Mas adelante esta respuesta vendra desde la API real.',
+    properties: ENABLE_MOCK_ASCII
+      ? { name: MOCK_POKEMON_NAME, ascii: MOCK_POKEMON_ASCII }
+      : null,
   };
 
-  // ─── PETICIÓN REAL (descomentar al conectar con el backend) ────────────────
+  // --- PETICION REAL (descomentar al conectar con el backend) -----------
   // const response = await fetch(EXPERT_SYSTEM_API_URL, {
   //   method: 'POST',
   //   headers: { 'Content-Type': 'application/json' },
@@ -88,18 +137,18 @@ async function sendMessageToExpertSystem(
   // return response.json() as Promise<ExpertSystemResponse>;
 }
 
-// ─── Interfaz pública del controller ─────────────────────────────────────────
+// --- Interfaz publica del controller -------------------------------------
 
 export interface ChatControllerState {
   messages: ChatMessage[];
   isLoading: boolean;
   hasStarted: boolean;
   sendMessage: (content: string) => Promise<void>;
-  /** useRef(null) devuelve RefObject<T | null> en React 19 — null explícito evita el error de tipos */
+  /** useRef(null) devuelve RefObject<T | null> en React 19 -- null explicito evita el error de tipos */
   messagesEndRef: RefObject<HTMLDivElement | null>;
 }
 
-// ─── Hook del controller ──────────────────────────────────────────────────────
+// --- Hook del controller -------------------------------------------------
 
 export function useChatController(): ChatControllerState {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
@@ -138,20 +187,21 @@ export function useChatController(): ChatControllerState {
       setIsLoading(true);
 
       try {
-        const response = await sendMessageToExpertSystem({ content: trimmed });
+        const rawResponse = await sendMessageToExpertSystem({ content: trimmed });
+        const { content: responseContent, ascii } = mapExpertSystemResponse(rawResponse);
         const assistantMessage: ChatMessage = {
           id: generateId(),
           role: 'assistant',
-          content: response.content,
+          content: responseContent,
           createdAt: new Date(),
-          imageUrl: response.imageUrl,
+          ascii,
         };
         setMessages((prev) => [...prev, assistantMessage]);
       } catch {
         const errorMessage: ChatMessage = {
           id: generateId(),
           role: 'assistant',
-          content: 'Ocurrió un error al comunicarme con el sistema experto. Intentá de nuevo.',
+          content: 'Ocurrio un error al comunicarme con el sistema experto. Intenta de nuevo.',
           createdAt: new Date(),
         };
         setMessages((prev) => [...prev, errorMessage]);

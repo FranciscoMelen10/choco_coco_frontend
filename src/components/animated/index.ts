@@ -1,2 +1,2 @@
-export { Image } from './Image';
+export { Ascii } from './Ascii';
 export { Text } from './Text';

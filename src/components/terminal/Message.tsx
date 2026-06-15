@@ -1,14 +1,13 @@
 /**
- * Message — Render de un mensaje en el historial.
+ * Message -- Render de un mensaje en el historial.
  *
- * assistant → izquierda  (typewriter + imagen opcional)
- * user      → derecha
+ * assistant -> izquierda  (typewriter + ASCII art opcional)
+ * user      -> derecha
  */
 
 import { useState } from 'react';
 import type { ChatMessage } from '../../models/chat.model';
-import { Text } from '../animated';
-import { Image } from '../animated';
+import { Ascii, Text } from '../animated';
 
 interface MessageProps {
   message: ChatMessage;
@@ -41,15 +40,9 @@ export function Message({ message }: MessageProps) {
           )}
         </p>
 
-        {message.imageUrl && textDone && (
+        {message.ascii && textDone && (
           <div className="pt-2">
-            <Image
-              src={message.imageUrl}
-              alt="Imagen del sistema experto"
-              delay={80}
-              className="max-w-sm w-full object-cover"
-              style={{ borderRadius: '2px' }}
-            />
+            <Ascii art={message.ascii} delay={120} />
           </div>
         )}
       </div>

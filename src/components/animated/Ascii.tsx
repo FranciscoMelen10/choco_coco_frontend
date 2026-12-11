@@ -9,6 +9,8 @@
  */
 
 import { useState, useEffect } from 'react';
+import { AnsiHtml } from "fancy-ansi/react";
+
 
 interface AsciiProps {
   /** Texto ASCII art a renderizar */
@@ -27,23 +29,16 @@ export function Ascii({ art, delay = 0 }: AsciiProps) {
   }, [delay]);
 
   return (
-    <pre
-      aria-label="ASCII art del Pokémon"
+    <div
       style={{
-        fontFamily: 'monospace',
-        fontSize: '0.72rem',
-        lineHeight: 1.3,
-        whiteSpace: 'pre',
-        overflowX: 'auto',
-        margin: 0,
-        padding: '0.5rem 0',
-        color: 'var(--color-tui-text)',
         opacity: visible ? 1 : 0,
-        transition: 'opacity 0.6s ease',
-        maxWidth: '100%',
+        whiteSpace: "pre",
+        fontFamily: "monospace",
+        lineHeight: "1",
+        letterSpacing: "0",
+        display: "inline-block",
       }}
     >
-      {art}
-    </pre>
-  );
-}
+      <AnsiHtml text={art} />
+    </div>
+  );}
